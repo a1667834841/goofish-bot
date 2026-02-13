@@ -97,6 +97,20 @@ export async function searchGoods(
                         .join('')
                 }
 
+                // 提取想要人数 (从 fishTags.r3.tagList 中查找 "x人想要")
+                let wantNum = 0
+                const tagList = ex.fishTags?.r3?.tagList || []
+                for (const tag of tagList) {
+                    const content = tag?.data?.content || ''
+                    if (content.includes('人想要')) {
+                        wantNum = parseInt(content) || 0
+                        break
+                    }
+                }
+                if (wantNum === 0 && args.wantNum) {
+                    wantNum = parseInt(args.wantNum) || 0
+                }
+
                 return {
                     itemId: ex.itemId || detailParams.itemId || args.item_id || '',
                     title: ex.title || detailParams.title?.split('\n')[0] || '',
@@ -107,7 +121,9 @@ export async function searchGoods(
                     userNickName: ex.userNickName || detailParams.userNick || '',
                     userAvatarUrl: (ex.userAvatarUrl || '').replace(/^http:/, 'https:'),
                     showVideoIcon: ex.showVideoIcon || detailParams.isVideo === 'true' || false,
-                    area: ex.area || ''
+                    area: ex.area || '',
+                    wantCount: wantNum,
+                    publishTime: parseInt(args.publishTime || '0')
                 }
             })
 

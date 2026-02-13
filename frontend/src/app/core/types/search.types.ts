@@ -13,6 +13,8 @@ export interface SearchItem {
     userAvatarUrl: string;
     showVideoIcon: boolean;
     area: string;
+    wantCount: number;
+    publishTime: number;
 }
 
 export interface SearchResponse {

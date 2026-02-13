@@ -1,113 +1,138 @@
 <div class="page-container">
     <!-- 搜索栏 -->
-    <div class="card bg-base-100 shadow-sm">
-        <div class="card-body py-4">
-            <div class="flex items-center gap-4 flex-wrap">
-                <!-- 搜索框 -->
-                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <div class="join w-full max-w-md">
-                        <input type="text" placeholder="输入搜索关键词..." class="input input-bordered join-item w-full"
-                            [value]="keyword()" (input)="keyword.set($any($event.target).value)"
-                            (keydown)="onSearchKeydown($event)" />
-                        <button class="btn btn-primary join-item" (click)="doSearch()" [disabled]="loading() || !keyword().trim()">
-                            <lucide-icon [img]="icons.Search" class="w-4 h-4"></lucide-icon>
-                            搜索
-                        </button>
-                    </div>
-                </div>
+    <div class="search-bar">
+        <div class="search-input-row">
+            <!-- 搜索框 -->
+            <div class="search-input-wrapper">
+                <lucide-icon [img]="icons.Search" class="search-input-icon"></lucide-icon>
+                <input type="text" placeholder="搜索闲鱼商品..." class="search-input" [value]="keyword()"
+                    (input)="keyword.set($any($event.target).value)" (keydown)="onSearchKeydown($event)" />
+                <button class="search-btn" (click)="doSearch()" [disabled]="loading() || !keyword().trim()">
+                    搜索
+                </button>
+            </div>
 
-                <!-- 账号选择 -->
-                <div class="flex items-center gap-2">
-                    <span class="text-sm text-base-content/60">搜索账号:</span>
-                    <select class="select select-bordered select-sm w-40" [value]="selectedAccountId()"
-                        (change)="onAccountChange($event)">
-                        <option value="">自动选择</option>
-                        @for (account of accounts(); track account.id) {
-                        <option [value]="account.id">{{ account.nickname || account.id }}</option>
-                        }
-                    </select>
-                </div>
-
-                <!-- 排序 -->
-                <div class="flex items-center gap-2">
-                    <span class="text-sm text-base-content/60">排序:</span>
-                    <select class="select select-bordered select-sm w-32" [value]="getSortValue()"
-                        (change)="onSortChange($event)">
-                        <option value="">默认排序</option>
-                        <option value="price_asc">价格从低到高</option>
-                        <option value="price_desc">价格从高到低</option>
-                    </select>
-                </div>
+            <!-- 筛选项 -->
+            <div class="search-filters">
+                <select class="filter-select" [value]="selectedAccountId()" (change)="onAccountChange($event)">
+                    <option value="">自动选择账号</option>
+                    @for (account of accounts(); track account.id) {
+                    <option [value]="account.id">{{ account.nickname || account.id }}</option>
+                    }
+                </select>
+                <select class="filter-select" [value]="getSortValue()" (change)="onSortChange($event)">
+                    <option value="">默认排序</option>
+                    <option value="price_asc">价格↑</option>
+                    <option value="price_desc">价格↓</option>
+                </select>
             </div>
         </div>
-    </div>
 
-    <!-- 搜索结果 -->
-    @if (loading() && currentPage() === 1) {
-    <div class="flex justify-center py-12">
-        <span class="loading loading-spinner loading-lg"></span>
-    </div>
-    } @else if (hasSearched() && searchResults().length === 0) {
-    <div class="card bg-base-100 shadow-sm">
-        <div class="card-body items-center py-12">
-            <lucide-icon [img]="icons.Search" class="w-12 h-12 text-base-content/30"></lucide-icon>
-            <p class="text-base-content/60 mt-2">未找到相关商品</p>
-        </div>
-    </div>
-    } @else if (!hasSearched()) {
-    <div class="card bg-base-100 shadow-sm">
-        <div class="card-body items-center py-12">
-            <lucide-icon [img]="icons.Search" class="w-12 h-12 text-base-content/30"></lucide-icon>
-            <p class="text-base-content/60 mt-2">输入关键词搜索闲鱼商品</p>
-        </div>
-    </div>
-    } @else {
-    <div class="search-grid">
-        @for (item of searchResults(); track item.itemId) {
-        <div class="card bg-base-100 card-hover">
-            <figure class="relative">
-                <img [src]="item.picUrl" [alt]="item.title" class="search-image" loading="lazy" />
-                @if (item.showVideoIcon) {
-                <div class="absolute top-2 left-2">
-                    <span class="badge badge-sm badge-neutral">视频</span>
-                </div>
+        <!-- 搜索历史 -->
+        @if (searchHistory().length > 0 && !hasSearched()) {
+        <div class="search-history">
+            <div class="history-header">
+                <span class="history-label">
+                    <lucide-icon [img]="icons.Clock" class="w-3.5 h-3.5"></lucide-icon>
+                    最近搜索
+                </span>
+                <button class="history-clear" (click)="clearHistory()">清空</button>
+            </div>
+            <div class="history-tags">
+                @for (h of searchHistory(); track h) {
+                <span class="history-tag" (click)="searchFromHistory(h)">
+                    {{ h }}
+                    <button class="history-tag-close" (click)="removeHistory(h); $event.stopPropagation()">×</button>
+                </span>
                 }
-            </figure>
-            <div class="card-body p-3">
-                <h3 class="card-title text-sm line-clamp-2">{{ item.title }}</h3>
-                <div class="flex items-center justify-between mt-2">
-                    <span class="text-lg font-bold text-error">¥{{ item.price }}</span>
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                    @if (item.userAvatarUrl) {
-                    <img [src]="item.userAvatarUrl" class="w-5 h-5 rounded-full" />
-                    }
-                    <span class="text-xs text-base-content/60 truncate">{{ item.userNickName }}</span>
-                    @if (item.area) {
-                    <span class="text-xs text-base-content/40 ml-auto">{{ item.area }}</span>
-                    }
-                </div>
-                <div class="card-actions mt-2">
-                    <a [href]="'https://www.goofish.com/item?id=' + item.itemId" target="_blank" rel="noopener noreferrer"
-                        class="btn btn-sm btn-outline btn-primary w-full">
-                        <lucide-icon [img]="icons.ExternalLink" class="w-4 h-4"></lucide-icon>
-                        查看详情
-                    </a>
-                </div>
             </div>
         </div>
         }
     </div>
 
+    <!-- 搜索结果 -->
+    @if (loading() && currentPage() === 1) {
+    <div class="search-loading">
+        <span class="loading loading-spinner loading-lg text-primary"></span>
+        <p class="text-base-content/50 mt-3">正在搜索...</p>
+    </div>
+    } @else if (hasSearched() && searchResults().length === 0) {
+    <div class="search-empty">
+        <lucide-icon [img]="icons.Search" class="w-16 h-16 text-base-content/20"></lucide-icon>
+        <p class="text-base-content/50 mt-3 text-lg">未找到相关商品</p>
+        <p class="text-base-content/30 text-sm mt-1">换个关键词试试</p>
+    </div>
+    } @else if (!hasSearched()) {
+    <div class="search-placeholder">
+        <lucide-icon [img]="icons.Search" class="w-16 h-16 text-base-content/15"></lucide-icon>
+        <p class="text-base-content/40 mt-3 text-lg">搜索闲鱼上的宝贝</p>
+        <p class="text-base-content/25 text-sm mt-1">输入关键词，发现更多好物</p>
+    </div>
+    } @else {
+    <!-- 结果统计 -->
+    <div class="results-info">
+        <span class="text-sm text-base-content/50">
+            已加载 <strong class="text-base-content">{{ resultCount() }}</strong> 件商品
+        </span>
+    </div>
+
+    <div class="search-grid">
+        @for (item of searchResults(); track item.itemId) {
+        <a [href]="'https://www.goofish.com/item?id=' + item.itemId" target="_blank" rel="noopener noreferrer"
+            class="search-card">
+            <div class="card-image-wrapper">
+                <img [src]="item.picUrl" [alt]="item.title" class="search-image" loading="lazy" />
+                @if (item.showVideoIcon) {
+                <span class="card-badge video-badge">
+                    <lucide-icon [img]="icons.Play" class="w-3 h-3"></lucide-icon>
+                    视频
+                </span>
+                }
+            </div>
+            <div class="card-info">
+                <h3 class="card-title">{{ item.title }}</h3>
+
+                <div class="card-main-info mt-2">
+                    <div class="price-row">
+                        <span class="text-lg font-bold text-error">¥{{ item.price }}</span>
+                        @if (item.publishTime > 0) {
+                        <span class="text-xs text-base-content/40 ml-auto">{{ formatTime(item.publishTime) }}发布</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="card-meta mt-1">
+                    <div class="card-seller">
+                        @if (item.userAvatarUrl) {
+                        <img [src]="item.userAvatarUrl" class="seller-avatar" />
+                        }
+                        <span class="seller-name">{{ item.userNickName }}</span>
+                    </div>
+                </div>
+
+                <div class="card-extra mt-2 pt-2 border-t border-base-content/5 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        @if (item.wantCount > 0) {
+                        <span class="want-badge">{{ item.wantCount }}人想要</span>
+                        }
+                        @if (item.area) {
+                        <span class="item-area">{{ item.area }}</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </a>
+        }
+    </div>
+
     <!-- 加载更多 -->
     @if (hasNextPage()) {
-    <div class="flex justify-center py-6">
-        <button class="btn btn-outline btn-wide" (click)="loadMore()" [disabled]="loading()">
+    <div class="load-more">
+        <button class="load-more-btn" (click)="loadMore()" [disabled]="loading()">
             @if (loading()) {
             <span class="loading loading-spinner loading-sm"></span>
             加载中...
             } @else {
-            <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
             加载更多
             }
         </button>

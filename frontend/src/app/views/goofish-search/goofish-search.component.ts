@@ -5,6 +5,9 @@ import { ICONS } from '../../shared/icons';
 import { SearchService, AccountService } from '../../core/services';
 import type { SearchItem, Account } from '../../core/types';
 
+const HISTORY_KEY = 'goofish_search_history';
+const MAX_HISTORY = 5;
+
 @Component({
     selector: 'app-goofish-search',
     imports: [LucideAngularModule, FormsModule],
@@ -28,11 +31,47 @@ export class GoofishSearchComponent implements OnInit {
     currentPage = signal(1);
     hasSearched = signal(false);
     usedAccountId = signal('');
+    searchHistory = signal<string[]>([]);
+    resultCount = signal(0);
 
     ngOnInit() {
         this.loadAccounts();
+        this.loadHistory();
     }
 
+    // --- 搜索历史 ---
+    private loadHistory() {
+        try {
+            const raw = localStorage.getItem(HISTORY_KEY);
+            if (raw) this.searchHistory.set(JSON.parse(raw));
+        } catch { /* ignore */ }
+    }
+
+    private saveToHistory(kw: string) {
+        const list = this.searchHistory().filter(h => h !== kw);
+        list.unshift(kw);
+        const trimmed = list.slice(0, MAX_HISTORY);
+        this.searchHistory.set(trimmed);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
+    }
+
+    removeHistory(kw: string) {
+        const list = this.searchHistory().filter(h => h !== kw);
+        this.searchHistory.set(list);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    }
+
+    clearHistory() {
+        this.searchHistory.set([]);
+        localStorage.removeItem(HISTORY_KEY);
+    }
+
+    searchFromHistory(kw: string) {
+        this.keyword.set(kw);
+        this.doSearch();
+    }
+
+    // --- 账号 ---
     async loadAccounts() {
         try {
             const res = await this.accountService.getAccounts();
@@ -42,12 +81,17 @@ export class GoofishSearchComponent implements OnInit {
         }
     }
 
+    // --- 搜索 ---
     async doSearch(page = 1) {
         const kw = this.keyword().trim();
         if (!kw) return;
 
         this.loading.set(true);
         this.currentPage.set(page);
+
+        if (page === 1) {
+            this.saveToHistory(kw);
+        }
 
         try {
             const res = await this.searchService.search(
@@ -59,8 +103,11 @@ export class GoofishSearchComponent implements OnInit {
             );
             if (page === 1) {
                 this.searchResults.set(res.items);
+                this.resultCount.set(res.items.length);
             } else {
-                this.searchResults.set([...this.searchResults(), ...res.items]);
+                const merged = [...this.searchResults(), ...res.items];
+                this.searchResults.set(merged);
+                this.resultCount.set(merged.length);
             }
             this.hasNextPage.set(res.hasNextPage);
             this.hasSearched.set(true);
@@ -79,8 +126,7 @@ export class GoofishSearchComponent implements OnInit {
     }
 
     onSortChange(event: Event) {
-        const select = event.target as HTMLSelectElement;
-        const val = select.value;
+        const val = (event.target as HTMLSelectElement).value;
         if (val === 'price_asc') {
             this.sortField.set('price');
             this.sortValue.set('asc');
@@ -91,14 +137,11 @@ export class GoofishSearchComponent implements OnInit {
             this.sortField.set('');
             this.sortValue.set('');
         }
-        if (this.hasSearched()) {
-            this.doSearch();
-        }
+        if (this.hasSearched()) this.doSearch();
     }
 
     onAccountChange(event: Event) {
-        const select = event.target as HTMLSelectElement;
-        this.selectedAccountId.set(select.value);
+        this.selectedAccountId.set((event.target as HTMLSelectElement).value);
     }
 
     loadMore() {
@@ -106,10 +149,26 @@ export class GoofishSearchComponent implements OnInit {
     }
 
     getSortValue(): string {
-        const sf = this.sortField();
-        const sv = this.sortValue();
+        const sf = this.sortField(), sv = this.sortValue();
         if (sf === 'price' && sv === 'asc') return 'price_asc';
         if (sf === 'price' && sv === 'desc') return 'price_desc';
         return '';
+    }
+
+    formatTime(ts: number | undefined): string {
+        if (!ts) return '';
+        const now = Date.now();
+        const diff = now - ts;
+        const minute = 60 * 1000;
+        const hour = 60 * minute;
+        const day = 24 * hour;
+
+        if (diff < minute) return '刚刚';
+        if (diff < hour) return `${Math.floor(diff / minute)}分钟前`;
+        if (diff < day) return `${Math.floor(diff / hour)}小时前`;
+        if (diff < 7 * day) return `${Math.floor(diff / day)}天前`;
+
+        const date = new Date(ts);
+        return `${date.getMonth() + 1}-${date.getDate()}`;
     }
 }

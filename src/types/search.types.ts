@@ -23,6 +23,8 @@ export interface SearchItem {
     userAvatarUrl: string
     showVideoIcon: boolean
     area: string                // 地区信息
+    wantCount: number           // 想要人数
+    publishTime: number         // 发布时间(ms)
 }
 
 // 搜索结果
