@@ -10,3 +10,5 @@ export * from './autoreply.types';
 export * from './order.types';
 export * from './autosell.types';
 export * from './workflow.types';
+
+export * from './search.types';

@@ -13,3 +13,4 @@ export { WSPushService, type OrdersUpdate, type AccountsUpdate } from './ws-push
 export { SettingsService, type AISettings } from './settings.service';
 export { AutoSellService } from './autosell.service';
 export { WorkflowService } from './workflow.service';
+export { SearchService } from './search.service';

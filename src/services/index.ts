@@ -53,3 +53,6 @@ export { processAutoSell, getRuleStockStatus } from './autosell.service.js'
 
 // 流程执行服务
 export { startWorkflowExecution, handleUserReply } from './workflow.service.js'
+
+// 搜索服务
+export { searchGoods } from './search.service.js'

@@ -1,0 +1,117 @@
+<div class="page-container">
+    <!-- 搜索栏 -->
+    <div class="card bg-base-100 shadow-sm">
+        <div class="card-body py-4">
+            <div class="flex items-center gap-4 flex-wrap">
+                <!-- 搜索框 -->
+                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <div class="join w-full max-w-md">
+                        <input type="text" placeholder="输入搜索关键词..." class="input input-bordered join-item w-full"
+                            [value]="keyword()" (input)="keyword.set($any($event.target).value)"
+                            (keydown)="onSearchKeydown($event)" />
+                        <button class="btn btn-primary join-item" (click)="doSearch()" [disabled]="loading() || !keyword().trim()">
+                            <lucide-icon [img]="icons.Search" class="w-4 h-4"></lucide-icon>
+                            搜索
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 账号选择 -->
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-base-content/60">搜索账号:</span>
+                    <select class="select select-bordered select-sm w-40" [value]="selectedAccountId()"
+                        (change)="onAccountChange($event)">
+                        <option value="">自动选择</option>
+                        @for (account of accounts(); track account.id) {
+                        <option [value]="account.id">{{ account.nickname || account.id }}</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- 排序 -->
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-base-content/60">排序:</span>
+                    <select class="select select-bordered select-sm w-32" [value]="getSortValue()"
+                        (change)="onSortChange($event)">
+                        <option value="">默认排序</option>
+                        <option value="price_asc">价格从低到高</option>
+                        <option value="price_desc">价格从高到低</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 搜索结果 -->
+    @if (loading() && currentPage() === 1) {
+    <div class="flex justify-center py-12">
+        <span class="loading loading-spinner loading-lg"></span>
+    </div>
+    } @else if (hasSearched() && searchResults().length === 0) {
+    <div class="card bg-base-100 shadow-sm">
+        <div class="card-body items-center py-12">
+            <lucide-icon [img]="icons.Search" class="w-12 h-12 text-base-content/30"></lucide-icon>
+            <p class="text-base-content/60 mt-2">未找到相关商品</p>
+        </div>
+    </div>
+    } @else if (!hasSearched()) {
+    <div class="card bg-base-100 shadow-sm">
+        <div class="card-body items-center py-12">
+            <lucide-icon [img]="icons.Search" class="w-12 h-12 text-base-content/30"></lucide-icon>
+            <p class="text-base-content/60 mt-2">输入关键词搜索闲鱼商品</p>
+        </div>
+    </div>
+    } @else {
+    <div class="search-grid">
+        @for (item of searchResults(); track item.itemId) {
+        <div class="card bg-base-100 card-hover">
+            <figure class="relative">
+                <img [src]="item.picUrl" [alt]="item.title" class="search-image" loading="lazy" />
+                @if (item.showVideoIcon) {
+                <div class="absolute top-2 left-2">
+                    <span class="badge badge-sm badge-neutral">视频</span>
+                </div>
+                }
+            </figure>
+            <div class="card-body p-3">
+                <h3 class="card-title text-sm line-clamp-2">{{ item.title }}</h3>
+                <div class="flex items-center justify-between mt-2">
+                    <span class="text-lg font-bold text-error">¥{{ item.price }}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-2">
+                    @if (item.userAvatarUrl) {
+                    <img [src]="item.userAvatarUrl" class="w-5 h-5 rounded-full" />
+                    }
+                    <span class="text-xs text-base-content/60 truncate">{{ item.userNickName }}</span>
+                    @if (item.area) {
+                    <span class="text-xs text-base-content/40 ml-auto">{{ item.area }}</span>
+                    }
+                </div>
+                <div class="card-actions mt-2">
+                    <a [href]="'https://www.goofish.com/item?id=' + item.itemId" target="_blank" rel="noopener noreferrer"
+                        class="btn btn-sm btn-outline btn-primary w-full">
+                        <lucide-icon [img]="icons.ExternalLink" class="w-4 h-4"></lucide-icon>
+                        查看详情
+                    </a>
+                </div>
+            </div>
+        </div>
+        }
+    </div>
+
+    <!-- 加载更多 -->
+    @if (hasNextPage()) {
+    <div class="flex justify-center py-6">
+        <button class="btn btn-outline btn-wide" (click)="loadMore()" [disabled]="loading()">
+            @if (loading()) {
+            <span class="loading loading-spinner loading-sm"></span>
+            加载中...
+            } @else {
+            <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
+            加载更多
+            }
+        </button>
+    </div>
+    }
+    }
+</div>

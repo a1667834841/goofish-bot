@@ -8,6 +8,7 @@ export type ViewType =
     | 'dashboard'
     | 'accounts'
     | 'goods'
+    | 'search'
     | 'orders'
     | 'autoreply'
     | 'autosell'

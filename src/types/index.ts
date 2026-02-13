@@ -27,3 +27,6 @@ export * from './autosell.types.js'
 
 // 发货流程类型
 export * from './workflow.types.js'
+
+// 搜索类型
+export * from './search.types.js'

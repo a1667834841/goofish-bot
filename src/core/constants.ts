@@ -27,7 +27,8 @@ export const API_METHODS = {
     HAS_LOGIN: 'newlogin/hasLogin.do',
     ORDER_DETAIL: 'mtop.idle.web.trade.order.detail',
     CONFIRM_SHIPMENT: 'mtop.taobao.idle.logistic.consign.dummy',
-    FREE_SHIPPING: 'mtop.idle.groupon.activity.seller.freeshipping'
+    FREE_SHIPPING: 'mtop.idle.groupon.activity.seller.freeshipping',
+    SEARCH: 'mtop.taobao.idlemtopsearch.pc.search'
 }
 
 // Passport API 配置
@@ -49,7 +50,8 @@ export const API_ENDPOINTS = {
     USER_HEAD: buildApiUrl(API_METHODS.USER_HEAD),
     ORDER_DETAIL: buildApiUrl(API_METHODS.ORDER_DETAIL),
     CONFIRM_SHIPMENT: buildApiUrl(API_METHODS.CONFIRM_SHIPMENT),
-    FREE_SHIPPING: buildApiUrl(API_METHODS.FREE_SHIPPING)
+    FREE_SHIPPING: buildApiUrl(API_METHODS.FREE_SHIPPING),
+    SEARCH: buildApiUrl(API_METHODS.SEARCH)
 }
 
 // WebSocket 请求头

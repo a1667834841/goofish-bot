@@ -47,6 +47,13 @@ export const routes: Routes = [
                     )
             },
             {
+                path: 'search',
+                loadComponent: () =>
+                    import('./views/goofish-search/goofish-search.component').then(
+                        (m) => m.GoofishSearchComponent
+                    )
+            },
+            {
                 path: 'orders',
                 loadComponent: () =>
                     import('./views/goofish-orders/goofish-orders.component').then(

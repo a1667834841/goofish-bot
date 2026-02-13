@@ -19,7 +19,8 @@ import {
     createAutoReplyRoutes,
     createOrderRoutes,
     createAutoSellRoutes,
-    createWorkflowRoutes
+    createWorkflowRoutes,
+    createSearchRoutes
 } from './routes/index.js'
 import { createDevMessageRoutes } from './routes/dev-messages.route.js'
 import { createWSPushHandler } from './routes/ws-push.route.js'
@@ -80,6 +81,7 @@ export function createApp() {
     app.route('/api/orders', createOrderRoutes(getClientManager))
     app.route('/api/autosell', createAutoSellRoutes())
     app.route('/api/workflows', createWorkflowRoutes())
+    app.route('/api/search', createSearchRoutes(getClientManager))
 
     // 开发环境才注册调试路由
     if (ENV.IS_DEV) {

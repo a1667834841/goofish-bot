@@ -28,6 +28,7 @@ export class MobileLayoutComponent {
             dashboard: '仪表盘',
             accounts: '账号管理',
             goods: '商品管理',
+            search: '商品搜索',
             orders: '订单管理',
             autoreply: '自动回复',
             autosell: '自动发货',

@@ -34,6 +34,13 @@
             </a>
         </li>
         <li>
+            <a routerLink="/search" routerLinkActive="active text-primary bg-primary/10" class="sidebar-menu-item"
+                (click)="setView('search')">
+                <lucide-icon [img]="icons.Search" class="sidebar-menu-icon"></lucide-icon>
+                <span class="sidebar-menu-text">商品搜索</span>
+            </a>
+        </li>
+        <li>
             <a routerLink="/orders" routerLinkActive="active text-primary bg-primary/10" class="sidebar-menu-item"
                 (click)="setView('orders')">
                 <lucide-icon [img]="icons.ShoppingCart" class="sidebar-menu-icon"></lucide-icon>
