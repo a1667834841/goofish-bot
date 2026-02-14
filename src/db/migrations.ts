@@ -101,6 +101,9 @@ function createConversationTables() {
 
   safeAddColumn('conversation_messages', 'msg_id', 'TEXT')
   safeAddColumn('conversation_messages', 'account_id', "TEXT DEFAULT ''")
+  safeAddColumn('conversation_messages', 'msg_type', "TEXT DEFAULT 'text'")
+  safeAddColumn('conversation_messages', 'media_url', 'TEXT')
+  safeAddColumn('conversation_messages', 'read_status', 'INTEGER DEFAULT 0')
 
   // 创建索引
   db.exec(`CREATE INDEX IF NOT EXISTS idx_conv_msg_account_chat 
@@ -111,6 +114,14 @@ function createConversationTables() {
     ON conversations(last_time DESC)`)
   db.exec(`CREATE INDEX IF NOT EXISTS idx_conversations_account 
     ON conversations(account_id)`)
+
+  // 消息去重唯一索引（msg_id 不为空时唯一）
+  try {
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_conv_msg_unique 
+      ON conversation_messages(msg_id) WHERE msg_id IS NOT NULL`)
+  } catch {
+    // 索引已存在，忽略
+  }
 }
 
 // 创建自动回复表
@@ -331,6 +342,23 @@ function createWorkflowTables() {
   }
 }
 
+// 创建同步状态表
+function createSyncStatusTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sync_status (
+      account_id TEXT NOT NULL,
+      chat_id TEXT NOT NULL,
+      last_sync_time INTEGER,
+      last_msg_id TEXT,
+      last_cursor INTEGER,
+      sync_state TEXT DEFAULT 'pending',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (account_id, chat_id)
+    )
+  `)
+}
+
 export function runMigrations() {
   logger.info('开始数据库迁移...')
 
@@ -343,6 +371,7 @@ export function runMigrations() {
   createSettingsTables()
   createAutoSellTables()
   createWorkflowTables()
+  createSyncStatusTable()
 
   logger.info('数据库迁移完成')
 }

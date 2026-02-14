@@ -1,8 +1,42 @@
 import { Hono } from 'hono'
 
 import { conversationStore } from '../conversation.store.js'
-import { fetchUserHead } from '../../services/index.js'
-import { getAccount } from '../../db/index.js'
+import { fetchUserHead, fetchUserInfoBySessionId } from '../../services/index.js'
+import { getAccount, getAllAccounts, db } from '../../db/index.js'
+import { createLogger } from '../../core/logger.js'
+
+const logger = createLogger('Api:Conversations')
+
+/**
+ * 异步获取缺失用户信息（不阻塞响应）
+ * 对于没有头像的会话，异步去获取用户信息
+ */
+async function fetchMissingUserInfo(conversations: any[]) {
+    // 过滤出没有头像的会话
+    const missingInfoConvs = conversations.filter(c => !c.userAvatar)
+    if (missingInfoConvs.length === 0) return
+
+    logger.debug(`发现 ${missingInfoConvs.length} 个会话缺少用户信息，异步获取中...`)
+
+    for (const conv of missingInfoConvs) {
+        try {
+            const userInfo = await fetchUserInfoBySessionId(conv.accountId, conv.chatId)
+            if (userInfo?.avatar || userInfo?.displayName) {
+                // 更新数据库
+                const stmt = db.prepare(`
+                    UPDATE conversations SET 
+                        user_avatar = COALESCE(?, user_avatar),
+                        user_name = COALESCE(?, user_name)
+                    WHERE account_id = ? AND chat_id = ?
+                `)
+                stmt.run(userInfo.avatar, userInfo.displayName, conv.accountId, conv.chatId)
+                logger.debug(`更新用户信息: ${conv.chatId} -> ${userInfo.displayName}`)
+            }
+        } catch (e) {
+            logger.debug(`获取用户信息失败: ${conv.chatId} - ${e}`)
+        }
+    }
+}
 
 export function createConversationRoutes() {
     const router = new Hono()
@@ -12,6 +46,10 @@ export function createConversationRoutes() {
         const limit = parseInt(c.req.query('limit') || '20')
         const offset = parseInt(c.req.query('offset') || '0')
         const { conversations, total } = conversationStore.getAll(limit, offset)
+        
+        // 异步获取缺失的用户信息（不阻塞响应）
+        fetchMissingUserInfo(conversations)
+        
         return c.json({ conversations, total, limit, offset })
     })
 

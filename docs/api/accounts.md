@@ -96,3 +96,4 @@ POST /api/accounts/:id/refresh-info
 ```
 
 重新获取用户昵称和头像。
+curl http://localhost:3000/api/sync/2214221898611/test/sessions

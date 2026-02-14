@@ -2,33 +2,41 @@ import {
     Component, OnInit, OnDestroy, signal, inject,
     ChangeDetectionStrategy, ViewChild, ElementRef, ChangeDetectorRef
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { Subscription } from 'rxjs';
 
 import { ICONS } from '../../shared/icons';
-import { ConversationService, WSPushService } from '../../core/services';
-import type { Conversation } from '../../core/types';
+import { ConversationService, AccountService, WSPushService } from '../../core/services';
+import type { Conversation, Account } from '../../core/types';
 
 @Component({
     selector: 'app-goofish-conversations',
-    imports: [LucideAngularModule],
+    imports: [LucideAngularModule, FormsModule],
     templateUrl: './goofish-conversations.html',
     styleUrl: './goofish-conversations.css',
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class GoofishConversationsComponent implements OnInit, OnDestroy {
     private readonly conversationService = inject(ConversationService);
+    private readonly accountService = inject(AccountService);
     private readonly wsPushService = inject(WSPushService);
     private readonly cdr = inject(ChangeDetectorRef);
     private wsSubscription: Subscription | null = null;
     readonly icons = ICONS;
 
     @ViewChild('messagesContainer') messagesContainer?: ElementRef<HTMLDivElement>;
+    @ViewChild('messageInput') messageInput?: ElementRef<HTMLTextAreaElement>;
 
     conversations = signal<Conversation[]>([]);
     selectedConversation = signal<Conversation | null>(null);
     loading = signal(false);
     loadingMore = signal(false);
+
+    // 同步状态
+    syncing = signal(false);
+    syncProgress = signal('');
+    syncError = signal('');
 
     total = signal(0);
     offset = signal(0);
@@ -37,8 +45,12 @@ export class GoofishConversationsComponent implements OnInit, OnDestroy {
     loadingMoreMessages = signal(false);
     hasMoreMessages = signal(true);
 
+    // 发送消息相关
+    messageText = signal('');
+    sending = signal(false);
+
     ngOnInit() {
-        this.loadConversations();
+        this.syncAndLoadConversations();
     }
 
     ngOnDestroy() {
@@ -85,6 +97,51 @@ export class GoofishConversationsComponent implements OnInit, OnDestroy {
                 } catch { /* 忽略 */ }
             }
         });
+    }
+
+    /**
+     * 同步并加载对话列表
+     * 页面打开时自动调用
+     */
+    async syncAndLoadConversations() {
+        this.syncing.set(true);
+        this.syncError.set('');
+        this.syncProgress.set('正在获取账号列表...');
+        this.cdr.detectChanges();
+
+        try {
+            // 1. 获取所有已连接的账号
+            const { accounts } = await this.accountService.getAccounts();
+            const connectedAccounts = accounts.filter((a: Account) => a.status?.connected);
+
+            if (connectedAccounts.length === 0) {
+                this.syncProgress.set('没有已连接的账号');
+                this.cdr.detectChanges();
+            } else {
+                // 2. 对每个已连接账号进行增量同步
+                for (let i = 0; i < connectedAccounts.length; i++) {
+                    const acc = connectedAccounts[i];
+                    this.syncProgress.set(`同步账号 ${acc.nickname || acc.id} (${i + 1}/${connectedAccounts.length})...`);
+                    this.cdr.detectChanges();
+
+                    const result = await this.conversationService.syncIncremental(acc.id, 60);
+                    if (!result.success) {
+                        console.warn(`账号 ${acc.id} 同步失败:`, result.error);
+                    }
+                }
+                this.syncProgress.set('同步完成，正在加载对话...');
+                this.cdr.detectChanges();
+            }
+        } catch (e) {
+            console.error('同步失败', e);
+            this.syncError.set('同步失败，将加载本地数据');
+            this.cdr.detectChanges();
+        } finally {
+            this.syncing.set(false);
+        }
+
+        // 3. 加载对话列表
+        await this.loadConversations();
     }
 
     async loadConversations() {
@@ -164,6 +221,53 @@ export class GoofishConversationsComponent implements OnInit, OnDestroy {
     closeConversation() {
         this.selectedConversation.set(null);
         this.hasMoreMessages.set(true);
+        this.messageText.set('');
+    }
+
+    /**
+     * 发送消息
+     */
+    async sendMessage() {
+        const text = this.messageText().trim();
+        const conv = this.selectedConversation();
+        if (!text || !conv) return;
+
+        this.sending.set(true);
+        try {
+            await this.conversationService.sendMessage({
+                accountId: conv.accountId,
+                chatId: conv.chatId,
+                userId: conv.userId,
+                text
+            });
+            
+            // 清空输入框
+            this.messageText.set('');
+            
+            // 刷新对话详情以获取最新消息
+            const detail = await this.conversationService.getConversation(conv.accountId, conv.chatId, 50);
+            this.selectedConversation.set(detail);
+            
+            // 滚动到底部
+            this.cdr.detectChanges();
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => this.scrollToBottom());
+            });
+        } catch (e) {
+            console.error('发送消息失败', e);
+        } finally {
+            this.sending.set(false);
+        }
+    }
+
+    /**
+     * 处理消息输入框按键事件
+     */
+    onMessageKeydown(event: KeyboardEvent) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            this.sendMessage();
+        }
     }
 
     formatTime(timestamp: number): string {

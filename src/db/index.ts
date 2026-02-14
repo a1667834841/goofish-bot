@@ -38,10 +38,15 @@ export {
     getConversation,
     upsertConversation,
     updateConversationAvatar,
+    updateConversationUnread,
     markConversationRead,
     getConversationMessages,
     getConversationMessageCount,
-    addConversationMessage
+    addConversationMessage,
+    addConversationMessageSafe,
+    batchAddConversationMessages,
+    getSyncStatus,
+    upsertSyncStatus
 } from './conversation.repository.js'
 
 export {

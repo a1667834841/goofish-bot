@@ -2,6 +2,7 @@ import { createLogger } from '../core/logger.js'
 import { decryptSyncData, extractChatMessage, isOrderStatusMessage } from './message.parser.js'
 import { checkAutoReply, handleUserReply } from '../services/index.js'
 import { addRawMessage } from '../api/routes/dev-messages.route.js'
+import { handleRpcResponse } from './ws-rpc.js'
 import type { ChatMessage, MessageCallback } from '../types/index.js'
 import type { GoofishClient } from './client.js'
 
@@ -110,9 +111,16 @@ export async function processWebSocketMessage(
 
     try {
         const lwp = msgData.lwp || ''
+        logger.debug(`[${accountId}] 收到消息: lwp=${lwp}, code=${msgData.code}, hasBody=${!!msgData.body}, hasMid=${!!msgData.headers?.mid}`)
 
-        // 忽略响应消息
-        if (msgData.code === 200) return
+        // RPC 响应消息 - 转发给 RPC 处理器
+        if (msgData.code !== undefined || msgData.headers?.mid) {
+            if (handleRpcResponse(msgData)) {
+                logger.debug(`[${accountId}] 消息已被 RPC 处理器处理`)
+                return
+            }
+            logger.debug(`[${accountId}] RPC 处理器未处理该消息，继续处理...`)
+        }
 
         // 注册响应
         if (lwp === '/r') {

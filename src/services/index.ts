@@ -32,6 +32,7 @@ export {
     getCachedUserHead,
     isUserHeadCached,
     fetchUserHead,
+    fetchUserInfoBySessionId,
     fetchLoginUserId,
     fetchUserProfile,
     fetchUserInfo
@@ -56,3 +57,18 @@ export { startWorkflowExecution, handleUserReply } from './workflow.service.js'
 
 // 搜索服务
 export { searchGoods } from './search.service.js'
+
+// 历史消息拉取服务
+export {
+    fetchMessagePage,
+    fetchAllMessages,
+    fetchSessionPage,
+    fetchAllSessions,
+} from './message-history.service.js'
+
+// 消息同步服务
+export {
+    syncConversation,
+    fullSync,
+    incrementalSync,
+} from './message-sync.service.js'

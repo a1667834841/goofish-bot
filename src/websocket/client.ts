@@ -9,6 +9,8 @@ import { TokenManager } from './token.js'
 import { updateAccountStatus } from '../db/index.js'
 import { sendMessage } from './message.sender.js'
 import { processWebSocketMessage } from './message.receiver.js'
+import { sendRpcRequest, clearPendingRequests } from './ws-rpc.js'
+import { incrementalSync } from '../services/message-sync.service.js'
 import type { MessageCallback } from '../types/index.js'
 
 const logger = createLogger('Ws:Client')
@@ -23,6 +25,7 @@ export class GoofishClient {
     private connectionFailures = 0
     private heartbeatTimer: NodeJS.Timeout | null = null
     private tokenRefreshTimer: NodeJS.Timeout | null = null
+    private lastHeartbeatTime: number = Date.now()
     private onMessage?: MessageCallback
 
     constructor(accountId: string, onMessage?: MessageCallback) {
@@ -66,6 +69,16 @@ export class GoofishClient {
             toUserId,
             text
         })
+    }
+
+    /**
+     * 发送 WebSocket RPC 请求并等待响应
+     */
+    async sendRpc(lwp: string, body: any[], timeout?: number): Promise<any> {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            throw new Error('WebSocket 未连接')
+        }
+        return sendRpcRequest(this.ws, lwp, body, timeout)
     }
 
     // 获取订单详情
@@ -277,6 +290,7 @@ export class GoofishClient {
             if (this.ws?.readyState === WebSocket.OPEN) {
                 const msg = { lwp: '/!', headers: { mid: generateMid() } }
                 this.ws.send(JSON.stringify(msg))
+                this.lastHeartbeatTime = Date.now()
                 logger.debug(`[${this._accountId}] 心跳已发送`)
                 updateAccountStatus({ accountId: this._accountId, lastHeartbeat: nowLocalString() })
             }
@@ -358,6 +372,8 @@ export class GoofishClient {
 
                 this.ws.on('open', async () => {
                     logger.info(`[${this._accountId}] WebSocket 连接已建立`)
+                    const wasReconnect = this.connectionFailures > 0
+                    const disconnectTime = this.lastHeartbeatTime
                     this.connectionFailures = 0
                     updateAccountStatus({ accountId: this._accountId, connected: true, errorMessage: '' })
 
@@ -365,6 +381,15 @@ export class GoofishClient {
                         await this.initConnection()
                         this.startHeartbeat()
                         this.startTokenRefresh()
+
+                        // 重连后触发增量同步
+                        if (wasReconnect) {
+                            logger.info(`[${this._accountId}] 重连成功，触发增量同步 (断线时间: ${new Date(disconnectTime).toLocaleString('zh-CN')})`)
+                            incrementalSync(this, disconnectTime).catch(e => {
+                                logger.error(`[${this._accountId}] 增量同步失败: ${e}`)
+                            })
+                        }
+
                         resolve(true)
                     } catch (e) {
                         logger.error(`[${this._accountId}] 初始化连接失败: ${e}`)
@@ -424,6 +449,7 @@ export class GoofishClient {
             clearInterval(this.tokenRefreshTimer)
             this.tokenRefreshTimer = null
         }
+        clearPendingRequests()
     }
 
     disconnect() {

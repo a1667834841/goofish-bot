@@ -62,6 +62,12 @@ export function updateConversationAvatar(accountId: string, chatId: string, avat
     stmt.run(avatar, accountId, chatId)
 }
 
+// 直接设置未读数（用于同步时替换，而不是累加）
+export function updateConversationUnread(accountId: string, chatId: string, unread: number) {
+    const stmt = db.prepare('UPDATE conversations SET unread = ? WHERE account_id = ? AND chat_id = ?')
+    stmt.run(unread, accountId, chatId)
+}
+
 // 标记已读
 export function markConversationRead(accountId: string, chatId: string) {
     const stmt = db.prepare('UPDATE conversations SET unread = 0 WHERE account_id = ? AND chat_id = ?')
@@ -102,4 +108,90 @@ export function addConversationMessage(msg: AddConversationMessageParams): numbe
     const result = stmt.run(msg.accountId, msg.chatId, msg.senderId, msg.senderName, msg.content, msg.msgTime, msg.msgId || null, msg.direction, Date.now())
     emitConversationsUpdated()
     return result.lastInsertRowid as number
+}
+
+// 添加消息（去重，msg_id 已存在则跳过）
+export function addConversationMessageSafe(msg: AddConversationMessageParams): number | null {
+    if (msg.msgId) {
+        const existing = db.prepare(
+            'SELECT id FROM conversation_messages WHERE msg_id = ?'
+        ).get(msg.msgId) as { id: number } | undefined
+        if (existing) return null
+    }
+
+    const stmt = db.prepare(`
+        INSERT OR IGNORE INTO conversation_messages (account_id, chat_id, sender_id, sender_name, content, msg_time, msg_id, direction, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    const result = stmt.run(msg.accountId, msg.chatId, msg.senderId, msg.senderName, msg.content, msg.msgTime, msg.msgId || null, msg.direction, Date.now())
+    if (result.changes > 0) {
+        return result.lastInsertRowid as number
+    }
+    return null
+}
+
+// 批量添加消息（事务 + 去重）
+export function batchAddConversationMessages(msgs: AddConversationMessageParams[]): number {
+    if (msgs.length === 0) return 0
+
+    const insertStmt = db.prepare(`
+        INSERT OR IGNORE INTO conversation_messages (account_id, chat_id, sender_id, sender_name, content, msg_time, msg_id, direction, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+
+    let inserted = 0
+    const now = Date.now()
+
+    const transaction = db.transaction(() => {
+        for (const msg of msgs) {
+            const result = insertStmt.run(
+                msg.accountId, msg.chatId, msg.senderId, msg.senderName,
+                msg.content, msg.msgTime, msg.msgId || null, msg.direction, now
+            )
+            if (result.changes > 0) inserted++
+        }
+    })
+
+    transaction()
+
+    if (inserted > 0) {
+        emitConversationsUpdated()
+    }
+
+    return inserted
+}
+
+// 获取/更新同步状态
+export function getSyncStatus(accountId: string, chatId: string): { lastSyncTime: number | null; lastMsgId: string | null; lastCursor: number | null; syncState: string } | undefined {
+    const stmt = db.prepare('SELECT last_sync_time, last_msg_id, last_cursor, sync_state FROM sync_status WHERE account_id = ? AND chat_id = ?')
+    const row = stmt.get(accountId, chatId) as any
+    if (!row) return undefined
+    return {
+        lastSyncTime: row.last_sync_time,
+        lastMsgId: row.last_msg_id,
+        lastCursor: row.last_cursor,
+        syncState: row.sync_state,
+    }
+}
+
+export function upsertSyncStatus(accountId: string, chatId: string, data: { lastSyncTime?: number; lastMsgId?: string; lastCursor?: number; syncState?: string }) {
+    const existing = getSyncStatus(accountId, chatId)
+    if (existing) {
+        const stmt = db.prepare(`
+            UPDATE sync_status SET
+                last_sync_time = COALESCE(?, last_sync_time),
+                last_msg_id = COALESCE(?, last_msg_id),
+                last_cursor = COALESCE(?, last_cursor),
+                sync_state = COALESCE(?, sync_state),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE account_id = ? AND chat_id = ?
+        `)
+        stmt.run(data.lastSyncTime ?? null, data.lastMsgId ?? null, data.lastCursor ?? null, data.syncState ?? null, accountId, chatId)
+    } else {
+        const stmt = db.prepare(`
+            INSERT INTO sync_status (account_id, chat_id, last_sync_time, last_msg_id, last_cursor, sync_state)
+            VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        stmt.run(accountId, chatId, data.lastSyncTime ?? null, data.lastMsgId ?? null, data.lastCursor ?? null, data.syncState ?? 'pending')
+    }
 }

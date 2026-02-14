@@ -1,108 +1,118 @@
-<div class="page-container">
-    <!-- 对话列表 -->
-    @if (!selectedConversation()) {
-    <div class="card bg-base-100 shadow-sm">
-        <div class="card-body p-4">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="card-title text-lg">对话消息 <span class="text-sm font-normal text-base-content/50">({{ total()
-                        }})</span></h2>
-                <button class="btn btn-sm btn-ghost" (click)="loadConversations()" [disabled]="loading()">
-                    <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4" [class.animate-spin]="loading()"></lucide-icon>
-                </button>
-            </div>
-
-            @if (loading()) {
-            <div class="flex justify-center py-8">
-                <span class="loading loading-spinner loading-md"></span>
-            </div>
-            } @else if (conversations().length === 0) {
-            <div class="text-center py-8 text-base-content/60">
-                <lucide-icon [img]="icons.MessageCircle" class="w-12 h-12 mx-auto mb-2 opacity-30"></lucide-icon>
-                <p>暂无对话消息</p>
-            </div>
-            } @else {
-            <div class="space-y-2">
-                @for (conv of conversations(); track conv.accountId + conv.chatId) {
-                <div class="flex items-center gap-3 p-3 list-item-hover cursor-pointer"
-                    (click)="openConversation(conv)">
-                    <div class="avatar">
-                        @if (conv.userAvatar) {
-                        <div class="w-10 rounded-full">
-                            <img [src]="conv.userAvatar" [alt]="conv.userName" />
-                        </div>
-                        } @else {
-                        <div class="bg-neutral text-neutral-content rounded-full w-10 placeholder">
-                            <span>{{ conv.userName.charAt(0) }}</span>
-                        </div>
-                        }
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-2">
-                            <span class="font-medium truncate">{{ conv.userName }}</span>
-                            <span class="badge badge-ghost badge-xs">{{ conv.accountNickname }}</span>
-                            <span class="flex-1"></span>
-                            <span class="text-xs text-base-content/50">{{ formatTime(conv.lastTime) }}</span>
-                        </div>
-                        <p class="text-sm text-base-content/60 truncate">{{ conv.lastMessage }}</p>
-                    </div>
-                    @if (conv.unread > 0) {
-                    <span class="badge badge-primary badge-sm">{{ conv.unread }}</span>
-                    }
-                </div>
+<div class="chat-page-container">
+    <!-- 左侧：联系人列表 -->
+    <div class="chat-sidebar">
+        <div class="sidebar-header">
+            <h2 class="text-lg font-semibold">消息</h2>
+            <div class="flex items-center gap-2">
+                @if (syncing()) {
+                <span class="text-xs text-base-content/60">{{ syncProgress() }}</span>
+                <span class="loading loading-spinner loading-xs"></span>
                 }
-            </div>
-
-            @if (hasMore()) {
-            <div class="text-center mt-4">
-                <button class="btn btn-sm btn-ghost" (click)="loadMoreConversations()" [disabled]="loadingMore()">
-                    @if (loadingMore()) {
-                    <span class="loading loading-spinner loading-xs"></span>
-                    } @else {
-                    加载更多
-                    }
+                <button class="btn btn-sm btn-ghost btn-circle" (click)="syncAndLoadConversations()" [disabled]="syncing() || loading()">
+                    <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4" [class.animate-spin]="syncing() || loading()"></lucide-icon>
                 </button>
             </div>
-            }
+        </div>
+
+        @if (syncError()) {
+        <div class="alert alert-warning mb-2 py-2 text-sm">
+            <lucide-icon [img]="icons.AlertTriangle" class="w-4 h-4"></lucide-icon>
+            <span>{{ syncError() }}</span>
+        </div>
+        }
+
+        @if (loading() || syncing()) {
+        <div class="flex flex-col items-center justify-center py-8 gap-2">
+            <span class="loading loading-spinner loading-md"></span>
+            @if (syncing()) {
+            <span class="text-sm text-base-content/60">{{ syncProgress() }}</span>
             }
         </div>
-    </div>
-    }
+        } @else if (conversations().length === 0) {
+        <div class="text-center py-8 text-base-content/60">
+            <lucide-icon [img]="icons.MessageCircle" class="w-12 h-12 mx-auto mb-2 opacity-30"></lucide-icon>
+            <p>暂无对话消息</p>
+        </div>
+        } @else {
+        <div class="conversation-list">
+            @for (conv of conversations(); track conv.accountId + conv.chatId) {
+            <div class="conversation-item" 
+                [class.active]="selectedConversation()?.chatId === conv.chatId && selectedConversation()?.accountId === conv.accountId"
+                (click)="openConversation(conv)">
+                <div class="avatar">
+                    @if (conv.userAvatar) {
+                    <img [src]="conv.userAvatar" [alt]="conv.userName" class="w-12 h-12 rounded-full object-cover" />
+                    } @else {
+                    <div class="avatar-placeholder">
+                        <span>{{ conv.userName.charAt(0) }}</span>
+                    </div>
+                    }
+                </div>
+                <div class="conversation-info">
+                    <div class="conversation-header">
+                        <span class="username">{{ conv.userName }}</span>
+                        <span class="time">{{ formatTime(conv.lastTime) }}</span>
+                    </div>
+                    <div class="conversation-preview">
+                        <span class="account-tag">{{ conv.accountNickname }}</span>
+                        <span class="last-message">{{ conv.lastMessage }}</span>
+                    </div>
+                </div>
+                @if (conv.unread > 0) {
+                <span class="unread-badge">{{ conv.unread > 99 ? '99+' : conv.unread }}</span>
+                }
+            </div>
+            }
+        </div>
 
-    <!-- 对话详情 -->
-    @if (selectedConversation()) {
-    <div class="card bg-base-100 shadow-sm">
-        <div class="card-body p-4">
-            <div class="flex items-center gap-3 mb-4">
-                <button class="btn btn-sm btn-ghost btn-circle" (click)="closeConversation()">
-                    <lucide-icon [img]="icons.ChevronLeft" class="w-5 h-5"></lucide-icon>
-                </button>
+        @if (hasMore()) {
+        <div class="text-center p-3">
+            <button class="btn btn-sm btn-ghost" (click)="loadMoreConversations()" [disabled]="loadingMore()">
+                @if (loadingMore()) {
+                <span class="loading loading-spinner loading-xs"></span>
+                } @else {
+                加载更多
+                }
+            </button>
+        </div>
+        }
+        }
+    </div>
+
+    <!-- 右侧：聊天主界面 -->
+    <div class="chat-main">
+        @if (!selectedConversation()) {
+        <div class="chat-empty">
+            <lucide-icon [img]="icons.MessageCircle" class="w-16 h-16 opacity-20"></lucide-icon>
+            <p class="text-base-content/40 mt-4">选择一个对话开始聊天</p>
+        </div>
+        } @else {
+        <!-- 聊天头部 -->
+        <div class="chat-header">
+            <div class="chat-header-info">
                 <div class="avatar">
                     @if (selectedConversation()!.userAvatar) {
-                    <div class="w-8 rounded-full">
-                        <img [src]="selectedConversation()!.userAvatar" [alt]="selectedConversation()!.userName" />
-                    </div>
+                    <img [src]="selectedConversation()!.userAvatar" [alt]="selectedConversation()!.userName" class="w-10 h-10 rounded-full object-cover" />
                     } @else {
-                    <div class="bg-neutral text-neutral-content rounded-full w-8 placeholder">
+                    <div class="avatar-placeholder">
                         <span>{{ selectedConversation()!.userName.charAt(0) }}</span>
                     </div>
                     }
                 </div>
-                <div class="flex flex-col">
-                    <div class="flex items-center gap-2">
+                <div class="header-text">
+                    <div class="header-name">
                         <span class="font-medium">{{ selectedConversation()!.userName }}</span>
-                        <span class="badge badge-ghost badge-xs">{{ selectedConversation()!.accountNickname }}</span>
-                        <span class="text-xs text-base-content/50">({{ selectedConversation()!.messageCount }}
-                            条消息)</span>
+                        <span class="account-badge">{{ selectedConversation()!.accountNickname }}</span>
                     </div>
-                    <span class="text-xs text-base-content/40 font-mono">chatId: {{ selectedConversation()!.chatId
-                        }}</span>
+                    <span class="message-count">{{ selectedConversation()!.messageCount }} 条消息</span>
                 </div>
             </div>
+        </div>
 
-            <div class="divider my-2"></div>
-
+        <!-- 消息区域 -->
+        <div class="chat-messages" #messagesContainer>
             @if (hasMoreMessages()) {
-            <div class="text-center mb-3">
+            <div class="text-center p-2">
                 <button class="btn btn-xs btn-ghost" (click)="loadMoreMessages()" [disabled]="loadingMoreMessages()">
                     @if (loadingMoreMessages()) {
                     <span class="loading loading-spinner loading-xs"></span>
@@ -113,34 +123,57 @@
             </div>
             }
 
-            <div #messagesContainer class="space-y-3 max-h-96 overflow-y-auto">
-                @for (msg of selectedConversation()!.messages; track msg.id) {
+            @for (msg of selectedConversation()!.messages; track msg.id) {
+            <div class="message-item" [class.outgoing]="msg.direction === 'out'">
                 @if (msg.direction === 'in') {
-                <div class="chat chat-start">
-                    <div class="chat-header text-xs text-base-content/50 mb-1">
-                        {{ msg.senderName }}
-                        <time class="ml-1">{{ msg.msgTime }}</time>
-                        @if (msg.msgId) {
-                        <span class="ml-1 opacity-40 font-mono text-[10px]">{{ msg.msgId.substring(0, 8) }}</span>
-                        }
+                <div class="message-avatar">
+                    @if (selectedConversation()!.userAvatar) {
+                    <img [src]="selectedConversation()!.userAvatar" class="w-8 h-8 rounded-full object-cover" />
+                    } @else {
+                    <div class="avatar-placeholder avatar-sm">
+                        <span>{{ selectedConversation()!.userName.charAt(0) }}</span>
                     </div>
-                    <div class="chat-bubble">{{ msg.content }}</div>
-                </div>
-                } @else {
-                <div class="chat chat-end">
-                    <div class="chat-header text-xs text-base-content/50 mb-1">
-                        {{ msg.senderName }}
-                        <time class="ml-1">{{ msg.msgTime }}</time>
-                        @if (msg.msgId) {
-                        <span class="ml-1 opacity-40 font-mono text-[10px]">{{ msg.msgId.substring(0, 8) }}</span>
-                        }
-                    </div>
-                    <div class="chat-bubble chat-bubble-primary">{{ msg.content }}</div>
+                    }
                 </div>
                 }
+                <div class="message-content">
+                    <div class="message-bubble">{{ msg.content }}</div>
+                    <span class="message-time">{{ msg.msgTime }}</span>
+                </div>
+                @if (msg.direction === 'out') {
+                <div class="message-avatar">
+                    <div class="avatar-placeholder avatar-sm my-avatar">
+                        <span>我</span>
+                    </div>
+                </div>
                 }
             </div>
+            }
         </div>
+
+        <!-- 消息输入区域 -->
+        <div class="chat-input-area">
+            <div class="input-wrapper">
+                <textarea 
+                    #messageInput
+                    class="message-input" 
+                    placeholder="请输入消息，按Enter发送..."
+                    [(ngModel)]="messageText"
+                    (keydown)="onMessageKeydown($event)"
+                    rows="1"
+                ></textarea>
+                <button 
+                    class="send-btn" 
+                    (click)="sendMessage()"
+                    [disabled]="!messageText().trim() || sending()">
+                    @if (sending()) {
+                    <span class="loading loading-spinner loading-xs"></span>
+                    } @else {
+                    发送
+                    }
+                </button>
+            </div>
+        </div>
+        }
     </div>
-    }
 </div>
