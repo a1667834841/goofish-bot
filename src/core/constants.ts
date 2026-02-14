@@ -3,7 +3,7 @@ export const WS_CONFIG = {
     URL: 'wss://wss-goofish.dingtalk.com/',
     HEARTBEAT_INTERVAL: 15,      // 心跳间隔（秒）
     HEARTBEAT_TIMEOUT: 30,       // 心跳超时（秒）
-    TOKEN_REFRESH_INTERVAL: 600,  // Token刷新间隔（秒）- 1小时
+    TOKEN_REFRESH_INTERVAL: 60,  // Token刷新间隔（秒）- 1小时
     TOKEN_RETRY_INTERVAL: 300,     // Token刷新失败重试间隔（秒）- 5分钟
     MAX_RECONNECT_ATTEMPTS: 5,   // 最大重连次数
     RECONNECT_DELAY: 5000,       // 重连延迟（毫秒）

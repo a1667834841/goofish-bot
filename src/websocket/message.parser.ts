@@ -97,6 +97,8 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
         let msgId: string | undefined
         let orderId: string | undefined
         let orderStatus: string | undefined
+        let itemId: string | undefined
+        let itemTitle: string | undefined
         try {
             const extJson = msg10.extJson
             if (extJson) {
@@ -185,6 +187,25 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
                                     if (match) orderId = match[1] || match[2]
                                 }
                             }
+                        
+                            // 提取商品信息（宝贝卡片）
+                            if (!itemTitle) {
+                                itemTitle =
+                                    card?.dxCard?.item?.main?.title ||
+                                    card?.dxCard?.item?.main?.content ||
+                                    card?.dxCard?.item?.title
+                            }
+                            if (!itemId) {
+                                const mainTargetUrl = card?.dxCard?.item?.main?.targetUrl
+                                if (mainTargetUrl && /item_detail|item\.htm|\/item/.test(mainTargetUrl)) {
+                                    const goodsMatch =
+                                        mainTargetUrl.match(/[?&]id=(\d{6,})/) ||
+                                        mainTargetUrl.match(/itemId=(\d{6,})/)
+                                    if (goodsMatch) {
+                                        itemId = goodsMatch[1]
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -199,6 +220,9 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
 
         // 检查是否是订单状态消息
         const isOrderMessage = isOrderStatusMessage(content)
+
+        // 是否包含商品相关信息（宝贝卡片）
+        const hasGoodsInfo = !!itemId || !!itemTitle
 
         // 过滤自己的消息（但订单状态消息除外，因为可能是系统发送的）
         if (senderId === myId && !isOrderMessage) {
@@ -231,6 +255,8 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
             chatId,
             msgId,
             raw: message,
+            itemId,
+            itemTitle,
             orderId,
             orderStatus,
             isOrderMessage

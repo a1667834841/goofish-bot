@@ -129,11 +129,16 @@ export async function generateAIReply(
 
         logger.info(`AI 调用: enableTools=${enableTools}, model=${settings.model}`)
 
-        const requestParams: OpenAI.ChatCompletionCreateParams = {
+        const requestParams: any = {
             model: settings.model || 'gpt-3.5-turbo',
             messages,
             max_tokens: 500,
             temperature: 0.7
+        }
+
+        // 千问模型需要在非流式调用时关闭思考模式
+        if (settings.model?.toLowerCase().includes('qwen')) {
+            requestParams.enable_thinking = false
         }
 
         if (enableTools) {
@@ -171,12 +176,19 @@ export async function generateAIReply(
             }
 
             // 再次调用获取最终回复
-            const finalResponse = await client.chat.completions.create({
+            const finalRequestParams: any = {
                 model: settings.model || 'gpt-3.5-turbo',
                 messages,
                 max_tokens: 500,
                 temperature: 0.7
-            })
+            }
+
+            // 千问模型需要在非流式调用时关闭思考模式
+            if (settings.model?.toLowerCase().includes('qwen')) {
+                finalRequestParams.enable_thinking = false
+            }
+
+            const finalResponse = await client.chat.completions.create(finalRequestParams)
 
             const reply = finalResponse.choices[0]?.message?.content?.trim()
             if (reply) {
@@ -212,11 +224,18 @@ export async function testAIConnection(): Promise<{ success: boolean; error?: st
     const settings = getAISettings()
 
     try {
-        const response = await client.chat.completions.create({
+        const requestParams: any = {
             model: settings.model || 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: '你好' }],
             max_tokens: 10
-        })
+        }
+
+        // 千问模型需要在非流式调用时关闭思考模式
+        if (settings.model?.toLowerCase().includes('qwen')) {
+            requestParams.enable_thinking = false
+        }
+
+        const response = await client.chat.completions.create(requestParams)
 
         if (response.choices[0]?.message?.content) {
             return { success: true }

@@ -85,7 +85,9 @@ export async function handleSyncMessage(msgData: any, ctx: MessageReceiverContex
             }
 
             // 检查自动回复规则
-            const autoReplyResult = await checkAutoReply(accountId, chatMsg)
+            const autoReplyResult = await checkAutoReply(accountId, chatMsg, {
+                itemTitle: chatMsg.itemTitle
+            })
             if (autoReplyResult.matched && autoReplyResult.replyContent && chatMsg.chatId && onAutoReply) {
                 await onAutoReply(chatMsg.chatId, chatMsg.senderId, autoReplyResult.replyContent)
             }

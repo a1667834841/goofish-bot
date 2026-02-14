@@ -11,6 +11,9 @@ export interface ChatMessage {
     chatId: string
     msgId?: string
     raw: unknown
+    // 商品相关信息
+    itemId?: string
+    itemTitle?: string
     // 订单相关信息
     orderId?: string
     orderStatus?: string
