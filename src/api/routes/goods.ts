@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { getAllAccounts, getAccount } from '../../db/index.js'
-import { fetchGoodsList } from '../../services/index.js'
+import { fetchGoodsList, getGoodsTitleById, fetchGoodsDetail } from '../../services/index.js'
 import type { ClientManager } from '../../websocket/client.manager.js'
 
 export function createGoodsRoutes(getClientManager: () => ClientManager | null) {
@@ -72,6 +72,82 @@ export function createGoodsRoutes(getClientManager: () => ClientManager | null) 
             items: result.items,
             nextPage: result.nextPage,
             totalCount: result.totalCount
+        })
+    })
+
+    // 测试：根据商品ID获取商品标题
+    router.get('/test/title', async (c) => {
+        const accountId = c.req.query('accountId')
+        const itemId = c.req.query('itemId')
+
+        if (!itemId) {
+            return c.json({ error: '缺少 itemId 参数' }, 400)
+        }
+
+        // 如果没传 accountId，尝试找第一个在线账号
+        let targetAccountId = accountId
+        if (!targetAccountId) {
+            const accounts = getAllAccounts()
+            const clientManager = getClientManager()
+            for (const account of accounts) {
+                const client = clientManager?.getClient(account.id)
+                if (client?.isConnected()) {
+                    targetAccountId = account.id
+                    break
+                }
+            }
+        }
+
+        if (!targetAccountId) {
+            return c.json({ error: '没有在线账号，请先登录账号' }, 400)
+        }
+
+        const title = await getGoodsTitleById(targetAccountId, targetAccountId, itemId)
+
+        return c.json({
+            accountId: targetAccountId,
+            itemId,
+            title,
+            found: !!title
+        })
+    })
+
+    // 测试：根据商品ID获取商品详情
+    router.get('/test/detail', async (c) => {
+        const accountId = c.req.query('accountId')
+        const itemId = c.req.query('itemId')
+        const forceRefresh = c.req.query('forceRefresh') === 'true'
+
+        if (!itemId) {
+            return c.json({ error: '缺少 itemId 参数' }, 400)
+        }
+
+        // 如果没传 accountId，尝试找第一个在线账号
+        let targetAccountId = accountId
+        if (!targetAccountId) {
+            const accounts = getAllAccounts()
+            const clientManager = getClientManager()
+            for (const account of accounts) {
+                const client = clientManager?.getClient(account.id)
+                if (client?.isConnected()) {
+                    targetAccountId = account.id
+                    break
+                }
+            }
+        }
+
+        if (!targetAccountId) {
+            return c.json({ error: '没有在线账号，请先登录账号' }, 400)
+        }
+
+        const goods = await fetchGoodsDetail(targetAccountId, itemId, forceRefresh)
+
+        return c.json({
+            accountId: targetAccountId,
+            itemId,
+            found: !!goods,
+            forceRefresh,
+            data: goods
         })
     })
 

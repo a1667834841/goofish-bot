@@ -1,8 +1,9 @@
 import { createLogger } from '../core/logger.js'
 import { decryptSyncData, extractChatMessage, isOrderStatusMessage } from './message.parser.js'
-import { checkAutoReply, handleUserReply } from '../services/index.js'
+import { checkAutoReply, handleUserReply, getGoodsTitleById, fetchGoodsDetail } from '../services/index.js'
 import { addRawMessage } from '../api/routes/dev-messages.route.js'
 import { handleRpcResponse } from './ws-rpc.js'
+import { getDeliveryContentByItemId } from '../db/index.js'
 import type { ChatMessage, MessageCallback } from '../types/index.js'
 import type { GoofishClient } from './client.js'
 
@@ -57,14 +58,66 @@ export async function handleSyncMessage(msgData: any, ctx: MessageReceiverContex
             continue
         }
 
+        // 打印解密后的原始消息 JSON，便于分析是否包含商品信息
+        try {
+            const jsonPreview = JSON.stringify(message)
+            logger.debug(`[${accountId}] 解密后消息 JSON 预览: ${jsonPreview.substring(0, 2000)}...`)
+        } catch {
+            logger.debug(`[${accountId}] 解密后消息无法序列化为 JSON`)
+        }
+
         const chatMsg = extractChatMessage(message, myId)
         if (!chatMsg) {
             logger.debug(`[${accountId}] 提取聊天消息失败`)
             continue
         }
 
-        logger.info(`[${accountId}] [${chatMsg.msgTime}] 收到消息 - 发送者: ${chatMsg.senderName}, chatId: ${chatMsg.chatId}, 内容: ${chatMsg.content}${chatMsg.orderId ? `, 订单ID: ${chatMsg.orderId}` : ''}`)
+        logger.info(`[${accountId}] [${chatMsg.msgTime}] 收到消息 - 发送者: ${chatMsg.senderName}, chatId: ${chatMsg.chatId}, 内容: ${chatMsg.content}${chatMsg.orderId ? `, 订单ID: ${chatMsg.orderId}` : ''}${chatMsg.itemId ? `, 商品ID: ${chatMsg.itemId}` : ''}`)
         messages.push(chatMsg)
+
+        // 如果提取到商品ID，查询对应的发货文案，并获取商品详情用于 AI 上下文
+        let itemDescription: string | undefined
+        let itemDetails: string | undefined
+        if (chatMsg.itemId) {
+            const deliveryInfo = getDeliveryContentByItemId(chatMsg.itemId, accountId)
+            if (deliveryInfo) {
+                logger.info(`[${accountId}] 商品 ${chatMsg.itemId} 匹配到发货规则: ${deliveryInfo.rule.name}, 文案: ${deliveryInfo.content.substring(0, 100)}${deliveryInfo.content.length > 100 ? '...' : ''}`)
+            } else {
+                logger.debug(`[${accountId}] 商品 ${chatMsg.itemId} 未匹配到发货规则`)
+            }
+
+            // 如果 WS 消息中没有商品标题，尝试从商品列表接口获取
+            if (!chatMsg.itemTitle) {
+                logger.debug(`[${accountId}] WS 消息中无商品标题，尝试从商品列表查询...`)
+                const goodsTitle = await getGoodsTitleById(accountId, accountId, chatMsg.itemId)
+                if (goodsTitle) {
+                    logger.info(`[${accountId}] 从商品列表查到商品 ${chatMsg.itemId} 标题: ${goodsTitle}`)
+                    chatMsg.itemTitle = goodsTitle
+                } else {
+                    logger.debug(`[${accountId}] 商品 ${chatMsg.itemId} 未在商品列表中找到`)
+                }
+            } else {
+                logger.info(`[${accountId}] 商品 ${chatMsg.itemId} 标题（来自 WS 消息）: ${chatMsg.itemTitle}`)
+            }
+
+            // 获取商品详情，用于 AI 上下文增强
+            const goodsDetail = await fetchGoodsDetail(accountId, chatMsg.itemId)
+            if (goodsDetail) {
+                itemDescription = goodsDetail.description || undefined
+                // 将规格信息和其他详细信息组合为 itemDetails
+                const detailsParts: string[] = []
+                if (goodsDetail.specInfo) detailsParts.push(`规格: ${goodsDetail.specInfo}`)
+                if (goodsDetail.categoryName) detailsParts.push(`分类: ${goodsDetail.categoryName}`)
+                if (goodsDetail.location) detailsParts.push(`产地: ${goodsDetail.location}`)
+                if (goodsDetail.postInfo) detailsParts.push(`邮费: ${goodsDetail.postInfo}`)
+                if (detailsParts.length > 0) {
+                    itemDetails = detailsParts.join('; ')
+                }
+                logger.info(`[${accountId}] 获取商品 ${chatMsg.itemId} 详情成功，description: ${itemDescription?.slice(0, 50) || '(无)'}, details: ${itemDetails || '(无)'}`)
+            } else {
+                logger.debug(`[${accountId}] 无法获取商品 ${chatMsg.itemId} 详情`)
+            }
+        }
 
         // 订单状态消息不触发自动回复
         if (chatMsg.isOrderMessage) {
@@ -86,7 +139,11 @@ export async function handleSyncMessage(msgData: any, ctx: MessageReceiverContex
 
             // 检查自动回复规则
             const autoReplyResult = await checkAutoReply(accountId, chatMsg, {
-                itemTitle: chatMsg.itemTitle
+                itemTitle: chatMsg.itemTitle,
+                // 从商品详情获取的额外信息
+                itemDescription,
+                itemDetails,
+                chatScript: undefined
             })
             if (autoReplyResult.matched && autoReplyResult.replyContent && chatMsg.chatId && onAutoReply) {
                 await onAutoReply(chatMsg.chatId, chatMsg.senderId, autoReplyResult.replyContent)

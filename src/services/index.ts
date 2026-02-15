@@ -25,7 +25,7 @@ export {
 } from './message.service.js'
 
 // 商品服务
-export { fetchGoodsList } from './goods.service.js'
+export { fetchGoodsList, getGoodsTitleById, fetchGoodsDetail } from './goods.service.js'
 
 // 用户服务
 export {

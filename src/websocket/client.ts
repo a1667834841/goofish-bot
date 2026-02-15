@@ -74,7 +74,7 @@ export class GoofishClient {
     /**
      * 发送 WebSocket RPC 请求并等待响应
      */
-    async sendRpc(lwp: string, body: any[], timeout?: number): Promise<any> {
+    async sendRpc(lwp: string, body: any, timeout?: number): Promise<any> {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
             throw new Error('WebSocket 未连接')
         }

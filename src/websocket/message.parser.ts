@@ -132,11 +132,27 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
             // 忽略解析失败
         }
 
-        // 从 reminderUrl 提取订单ID（备用方案）
-        if (!orderId && msg10.reminderUrl) {
-            const urlMatch = msg10.reminderUrl.match(/orderId=(\d+)/)
-            if (urlMatch) {
-                orderId = urlMatch[1]
+        // 从 reminderUrl 提取订单ID 和 商品ID
+        // 示例: fleamarket://message_chat?itemId=1016335408340&peerUserId=2214221898611&sid=57529838872&...
+        if (msg10.reminderUrl) {
+            const reminderUrl = msg10.reminderUrl
+            logger.debug(`reminderUrl: ${reminderUrl}`)
+            
+            // 提取 orderId
+            if (!orderId) {
+                const orderIdMatch = reminderUrl.match(/orderId=(\d+)/)
+                if (orderIdMatch) {
+                    orderId = orderIdMatch[1]
+                }
+            }
+            
+            // 提取 itemId
+            if (!itemId) {
+                const itemIdMatch = reminderUrl.match(/itemId=(\d+)/)
+                if (itemIdMatch) {
+                    itemId = itemIdMatch[1]
+                    logger.debug(`从 reminderUrl 提取到 itemId: ${itemId}`)
+                }
             }
         }
 
@@ -149,6 +165,14 @@ export function extractChatMessage(message: any, myId: string): ChatMessage | nu
                     if (msg63) {
                         const cardJson = msg63['5'] || msg63[5]
                         if (cardJson) {
+                            // 打印原始卡片 JSON，便于分析商品相关字段
+                            try {
+                                const cardJsonPreview = typeof cardJson === 'string' ? cardJson : JSON.stringify(cardJson)
+                                logger.debug(`卡片 JSON 预览: ${cardJsonPreview.substring(0, 2000)}...`)
+                            } catch {
+                                logger.debug('卡片 JSON 无法序列化')
+                            }
+                        
                             const card = JSON.parse(cardJson)
                             // 从 tip.argInfo.args.orderId 提取（蚂蚁森林能量等消息）
                             const tipOrderId = card?.tip?.argInfo?.args?.orderId

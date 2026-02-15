@@ -15,7 +15,14 @@ const logger = createLogger('Svc:AutoReply')
 export async function checkAutoReply(
     accountId: string,
     msg: ChatMessage,
-    context?: { userName?: string; itemTitle?: string }
+    context?: { 
+        userName?: string; 
+        itemTitle?: string;
+        // 可注入的额外信息
+        itemDescription?: string;    // 商品描述
+        itemDetails?: string;        // 商品详细资料
+        chatScript?: string;         // 聊天话术
+    }
 ): Promise<AutoReplyResult> {
     const rules = getEnabledAutoReplyRules(accountId)
 
@@ -29,7 +36,11 @@ export async function checkAutoReply(
         itemTitle: context?.itemTitle,
         accountId,
         buyerUserId: msg.senderId,
-        chatId: msg.chatId
+        chatId: msg.chatId,
+        // 注入额外信息
+        itemDescription: context?.itemDescription,
+        itemDetails: context?.itemDetails,
+        chatScript: context?.chatScript
     }
 
     // 先检查普通规则

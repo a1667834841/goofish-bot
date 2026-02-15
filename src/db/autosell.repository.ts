@@ -61,6 +61,29 @@ export function getEnabledAutoSellRules(accountId?: string, itemId?: string): Au
     return rows.map(toRule)
 }
 
+// 根据商品ID获取发货文案（优先返回精确匹配 itemId 的规则）
+export function getDeliveryContentByItemId(itemId: string, accountId?: string): { rule: AutoSellRule; content: string } | null {
+    // 优先查找精确匹配 itemId 的规则
+    let sql = 'SELECT * FROM autosell_rules WHERE enabled = 1 AND item_id = ?'
+    const params: any[] = [itemId]
+    
+    if (accountId) {
+        sql += ' AND (account_id IS NULL OR account_id = ?)'
+        params.push(accountId)
+    }
+    sql += ' ORDER BY id ASC LIMIT 1'
+    
+    const stmt = db.prepare(sql)
+    const row = stmt.get(...params) as DbAutoSellRule | undefined
+    
+    if (row) {
+        const rule = toRule(row)
+        return { rule, content: rule.deliveryContent || '' }
+    }
+    
+    return null
+}
+
 
 // 获取单个规则
 export function getAutoSellRule(id: number): AutoSellRule | undefined {

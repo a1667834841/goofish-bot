@@ -221,9 +221,10 @@ export async function fetchSessionPage(
     maxSortIndex: number = RPC_CONFIG.MAX_SAFE_INTEGER,
     pageSize: number = RPC_CONFIG.SESSION_PAGE_SIZE
 ): Promise<ListSessionsResponse> {
+    // 尝试使用对象格式参数（新版接口可能需要）
     const body = await client.sendRpc(
         WS_RPC_PATHS.LIST_NEWEST_PAGINATION,
-        [maxSortIndex, pageSize]
+        { maxSortIndex, pageSize }
     )
 
     // 响应结构可能是数组 [conversations] 或对象

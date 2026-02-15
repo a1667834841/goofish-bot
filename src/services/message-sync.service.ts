@@ -212,12 +212,12 @@ export async function incrementalSync(
             const inserted = batchAddConversationMessages(dbMessages)
             totalMessages += inserted
 
-            // 如果一页的消息都在断线期间，可能还有更多
-            if (newMessages.length === messages.length && nextCursor) {
-                logger.info(`[${accountId}] 会话 ${chatId} 可能有更多遗漏消息，执行深度同步`)
-                const moreInserted = await syncConversation(client, chatId)
-                totalMessages += moreInserted
-            }
+            // // 如果一页的消息都在断线期间，可能还有更多
+            // if (newMessages.length === messages.length && nextCursor) {
+            //     logger.info(`[${accountId}] 会话 ${chatId} 可能有更多遗漏消息，执行深度同步`)
+            //     const moreInserted = await syncConversation(client, chatId)
+            //     totalMessages += moreInserted
+            // }
 
             upsertSyncStatus(accountId, chatId, {
                 lastSyncTime: Date.now(),

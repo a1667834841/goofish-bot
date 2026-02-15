@@ -87,6 +87,7 @@ export {
 export {
     getAutoSellRules,
     getEnabledAutoSellRules,
+    getDeliveryContentByItemId,
     getAutoSellRule,
     createAutoSellRule,
     updateAutoSellRule,
@@ -115,3 +116,12 @@ export {
     getWaitingExecutions,
     updateWorkflowExecution
 } from './workflow.repository.js'
+
+export {
+    getGoodsById,
+    isGoodsCacheExpired,
+    upsertGoods,
+    deleteGoods,
+    cleanExpiredGoods,
+    getGoodsCountByAccount
+} from './goods.repository.js'

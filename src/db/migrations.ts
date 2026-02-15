@@ -359,6 +359,48 @@ function createSyncStatusTable() {
   `)
 }
 
+// 创建商品缓存表
+function createGoodsTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS goods (
+      item_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT,
+      price TEXT,
+      original_price TEXT,
+      sold_price TEXT,
+      pic_urls TEXT,
+      pic_width INTEGER,
+      pic_height INTEGER,
+      category_id INTEGER,
+      category_name TEXT,
+      item_status INTEGER DEFAULT 0,
+      has_video INTEGER DEFAULT 0,
+      video_url TEXT,
+      spec_info TEXT,
+      post_info TEXT,
+      location TEXT,
+      user_id TEXT,
+      user_nickname TEXT,
+      view_count INTEGER DEFAULT 0,
+      favorite_count INTEGER DEFAULT 0,
+      comment_count INTEGER DEFAULT 0,
+      share_count INTEGER DEFAULT 0,
+      tags TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      cached_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      account_id TEXT
+    )
+  `)
+
+  // 创建索引
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_goods_cached_at 
+    ON goods(cached_at)`)
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_goods_account_id 
+    ON goods(account_id)`)
+}
+
 export function runMigrations() {
   logger.info('开始数据库迁移...')
 
@@ -372,6 +414,7 @@ export function runMigrations() {
   createAutoSellTables()
   createWorkflowTables()
   createSyncStatusTable()
+  createGoodsTable()
 
   logger.info('数据库迁移完成')
 }

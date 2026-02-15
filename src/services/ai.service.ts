@@ -42,6 +42,10 @@ export interface AIContext {
     accountId?: string
     buyerUserId?: string
     chatId?: string
+    // 可注入的额外信息
+    itemDescription?: string      // 商品描述
+    itemDetails?: string         // 商品详细资料（如规格、参数等）
+    chatScript?: string         // 聊天话术/销售话术
 }
 
 /**
@@ -103,11 +107,35 @@ export async function generateAIReply(
         ]
 
         // 添加上下文信息
-        if (context?.userName || context?.itemTitle) {
-            let contextMsg = '当前对话信息：'
-            if (context.userName) contextMsg += `买家昵称: ${context.userName}；`
-            if (context.itemTitle) contextMsg += `商品: ${context.itemTitle}；`
-            messages.push({ role: 'system', content: contextMsg })
+        if (context?.userName || context?.itemTitle || context?.itemDescription || context?.itemDetails || context?.chatScript) {
+            const contextMsgs: string[] = []
+            
+            // 基础对话信息
+            if (context.userName || context.itemTitle) {
+                let baseInfo = '当前对话信息：'
+                if (context.userName) baseInfo += `买家昵称: ${context.userName}；`
+                if (context.itemTitle) baseInfo += `商品: ${context.itemTitle}；`
+                contextMsgs.push(baseInfo)
+            }
+            
+            // 注入商品描述
+            if (context.itemDescription) {
+                contextMsgs.push(`商品描述：${context.itemDescription}`)
+            }
+            
+            // 注入商品详细资料
+            if (context.itemDetails) {
+                contextMsgs.push(`商品详细资料：${context.itemDetails}`)
+            }
+            
+            // 注入聊天话术
+            if (context.chatScript) {
+                contextMsgs.push(`参考话术：${context.chatScript}`)
+            }
+            
+            for (const msg of contextMsgs) {
+                messages.push({ role: 'system', content: msg })
+            }
         }
 
         // 添加聊天历史作为上下文
